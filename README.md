@@ -4,6 +4,7 @@
 
 **A twenty-slide pitch deck for DAWAI, a digital medicine distribution and intelligence network for the Egyptian market, built as a static site with its own presentation engine.**
 
+[![CI](https://github.com/youssef50505/dawai-presentation/actions/workflows/ci.yml/badge.svg)](https://github.com/youssef50505/dawai-presentation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![HTML](https://img.shields.io/badge/HTML5-e34f26)
 ![CSS](https://img.shields.io/badge/CSS3-1572b6)
@@ -51,7 +52,9 @@ The narrative, in order:
 
 ## Tech
 
-HTML5, CSS3 and vanilla JavaScript. Google Fonts for the type. No dependencies, no bundler, no framework.
+HTML5, CSS3 and vanilla JavaScript at runtime: the page loads no framework and no library.
+
+The production build is a small Node toolchain with pinned versions: esbuild 0.28.2 (bundling, minification, content hashes), sharp 0.35.6 (image compression) and html-minifier-terser 7.2.0. None of it is loaded by the browser.
 
 ## Run it
 
@@ -66,7 +69,54 @@ Opening `index.html` directly also works; the local server is just nicer for rel
 
 Navigation: the arrow buttons, the arrow keys, or the thumbnail grid. The toolbar has the notes drawer, the laser pointer and fullscreen.
 
-Deploying: the repository is ready for Vercel as a static site, with the headers above already declared in `vercel.json`.
+Deploying: see [Build and deploy](#build-and-deploy-production) below for the production build, the container and the exact commands that were run.
+
+## Build and deploy (production)
+
+Everything in this section was run on 2026-12-08 against this commit. The numbers are from that run, not estimates.
+
+Prerequisites: Node.js 22.22.3 or newer (`package.json` declares it in `engines`).
+
+```bash
+npm ci                 # build toolchain from package-lock.json
+npm run build          # writes dist/
+npm test               # 5 checks on the build output
+PORT=8080 npm start    # serves dist/ with gzip, immutable caching and /healthz
+```
+
+`npm run build` minifies the CSS and JS into content-hashed files, compresses the images the page references, rewrites `index.html` to the hashed names and prints the before/after size of every file:
+
+| File | In the repo | Shipped in `dist/` |
+| --- | --- | --- |
+| `css/style.css` | 27.9 kB | 20.3 kB, as `style.<hash>.css` |
+| `js/app.js` | 23.7 kB | 19.9 kB, as `app.<hash>.js` |
+| `index.html` | 86.4 kB | 67.8 kB, rewritten and minified |
+| the 7 images the page references | 1118 kB | 219 kB, palette PNG and mozjpeg |
+| **total** | **1256 kB** | **327 kB (74% smaller)** |
+
+Only the images `index.html` actually references are copied into `dist/`. The other 62 files in `assets/` are referenced nowhere in the page, the stylesheet or the engine, so they stay in the repository but never reach a deploy.
+
+Run proof:
+
+```bash
+curl -fsS http://localhost:8080/healthz     # ok
+curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/   # 200
+```
+
+`npm test` runs five checks on the build itself (hashed filenames, every referenced asset present, nothing extra in `dist/`, no comments or localhost left in the HTML, the engine bundle still wires the slide counter). CI runs `npm ci`, `npm run build` and `npm test` on every push to `main` and every pull request.
+
+`/healthz` is the endpoint a load balancer or container healthcheck should call. `npm start` serves `dist/` with gzip for HTML, CSS and JS, a one-year immutable cache on the hashed bundles, `nosniff` and `X-Frame-Options: DENY`.
+
+Container:
+
+```bash
+docker build -t dawai-deck:1.0.0 .
+docker run --rm -p 8080:80 dawai-deck:1.0.0
+```
+
+The image builds the deck in a Node stage and serves the output from nginx (`nginx.conf`: gzip, immutable caching for the hashed files, `/healthz`). Docker is not installed on the machine where this was verified, so the container path was not executed there; the npm path above was.
+
+Vercel keeps working unchanged: `vercel.json` still declares the headers, and the output directory can be the repository root or `dist/`.
 
 ## Project layout
 
@@ -76,6 +126,10 @@ css/style.css       layout, ambient background, slide transitions
 js/app.js           the deck engine: navigation, progress, notes, laser, fullscreen
 assets/             screenshots, diagrams, the phone mockup and the logos
 vercel.json         static deploy config and security headers
+build.mjs           the production build: minify, hash, compress, rewrite
+serve.mjs           zero-dependency static server with gzip and /healthz
+Dockerfile          Node build stage, then nginx serving dist/
+nginx.conf          gzip, cache headers, /healthz
 docs/screenshots/   the screenshot above
 ```
 
