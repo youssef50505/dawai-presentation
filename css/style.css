@@ -1260,7 +1260,7 @@ body {
   0%, 100% { transform: scale(1); opacity: 0.8; }
   50% { transform: scale(1.6); opacity: 0.2; }
 }
-
+
 
 /* Check marks are drawn, not typed: no pictographic characters in the interface. */
 .check-icon {
