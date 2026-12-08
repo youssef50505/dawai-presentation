@@ -3,7 +3,8 @@
 // the right type, and does it refuse what it should.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const PORT = 4399;
@@ -24,8 +25,14 @@ const wait = async (url, attempts = 40) => {
 };
 
 before(async () => {
+  // The build test builds dist/, but this file must stand on its own: a server
+  // started against an empty dist answers 404 for everything.
+  const root = path.join(import.meta.dirname, '..');
+  if (!existsSync(path.join(root, 'dist', 'index.html'))) {
+    execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'ignore' });
+  }
   child = spawn(process.execPath, ['serve.mjs'], {
-    cwd: path.join(import.meta.dirname, '..'),
+    cwd: root,
     env: { ...process.env, PORT: String(PORT) },
     stdio: 'ignore',
   });
