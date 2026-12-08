@@ -92,7 +92,8 @@ PORT=8080 npm start    # serves dist/ with gzip, immutable caching and /healthz
 | `js/app.js` | 23.7 kB | 19.9 kB, as `app.<hash>.js` |
 | `index.html` | 86.4 kB | 67.8 kB, rewritten and minified |
 | the 7 images the page references | 1118 kB | 219 kB, palette PNG and mozjpeg |
-| **total** | **1256 kB** | **327 kB (74% smaller)** |
+| the 13 self-hosted font files | 300 kB | 300 kB (already woff2) |
+| **total** | **1556 kB** | **628 kB (60% smaller)** |
 
 Only the images `index.html` actually references are copied into `dist/`. The other 62 files in `assets/` are referenced nowhere in the page, the stylesheet or the engine, so they stay in the repository but never reach a deploy.
 
@@ -103,20 +104,35 @@ curl -fsS http://localhost:8080/healthz     # ok
 curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/   # 200
 ```
 
-`npm test` runs five checks on the build itself (hashed filenames, every referenced asset present, nothing extra in `dist/`, no comments or localhost left in the HTML, the engine bundle still wires the slide counter). CI runs `npm ci`, `npm run build` and `npm test` on every push to `main` and every pull request.
+`npm test` runs eleven checks: six on the build (hashed filenames, every referenced asset present, nothing extra in `dist/`, no comments or localhost left in the HTML, the engine bundle still wires the slide counter, and no third-party request with every font local) and five against the running server (health check, page and its cache header, gzip, the font served as `font/woff2` rather than `application/octet-stream`, and a 404 for a missing path). CI runs `npm ci`, `npm run build` and `npm test` on every push to `main` and every pull request.
 
 `/healthz` is the endpoint a load balancer or container healthcheck should call. `npm start` serves `dist/` with gzip for HTML, CSS and JS, a one-year immutable cache on the hashed bundles, `nosniff` and `X-Frame-Options: DENY`.
 
-Container:
+The four typefaces are self-hosted in `assets/fonts/` with `css/fonts.css`, so the page makes no request to Google Fonts or to any other third party, and no SRI is needed because nothing is loaded from a CDN. `npm run check`-style enforcement lives in the tests: a build that reintroduces a Google Fonts link fails.
+
+Container (both base images are pinned by tag):
 
 ```bash
-docker build -t dawai-deck:1.0.0 .
-docker run --rm -p 8080:80 dawai-deck:1.0.0
+docker build -t dawai-deck:1.1.0 .
+docker run --rm -p 8080:80 dawai-deck:1.1.0
 ```
+
+The image builds the deck in a `node:22.23.5-alpine3.24` stage and serves it from `nginx:1.31.10-alpine`.
 
 The image builds the deck in a Node stage and serves the output from nginx (`nginx.conf`: gzip, immutable caching for the hashed files, `/healthz`). Docker is not installed on the machine where this was verified, so the container path was not executed there; the npm path above was.
 
 Vercel keeps working unchanged: `vercel.json` still declares the headers, and the output directory can be the repository root or `dist/`.
+
+## Changelog
+
+### 1.1.0
+
+- Removed every pictographic character from the interface: the marker on the 20 speaker-note headings in `js/app.js`, the 8 flow arrows in the page (now typographic arrows, pointing left in the Arabic line) and the 7 check marks, which are now inline SVG with a `.check-icon` rule. A test fails if a font request comes back.
+- Self-hosted the four typefaces: 13 woff2 files in `assets/fonts/` and `css/fonts.css`, so the page loads nothing from `fonts.googleapis.com` or `fonts.gstatic.com`. `build.mjs` copies them into `dist/` and `serve.mjs` serves them as `font/woff2`.
+- Deleted five byte-identical duplicate images no slide referenced (`image1.png`, `image2.png`, `slide_01_shape_00.png`, `slide_01_shape_01.png`, `slide_01_shape_20.png`), 13.2 MB together.
+- Pinned the container base images by tag (`node:22.23.5-alpine3.24`, `nginx:1.31.10-alpine`) instead of the moving `-alpine` tags.
+- Added `.env.example` with the one variable `serve.mjs` reads.
+- Tests: 5 to 11, adding the third-party/font check and a suite that runs the real server against the real build.
 
 ## Project layout
 

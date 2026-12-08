@@ -25,7 +25,8 @@ test('every referenced asset exists in dist', async () => {
   }
 });
 
-test('dist holds nothing but the page, the two bundles and referenced assets', async () => {
+test('dist holds nothing but the page, the two bundles, referenced assets and the fonts', async () => {
+  const fontsCss = await fs.readFile(path.join(dist, 'css', 'fonts.css'), 'utf8');
   const walk = async (dir) => {
     const entries = await fs.readdir(dir, { withFileTypes: true });
     const files = [];
@@ -40,7 +41,9 @@ test('dist holds nothing but the page, the two bundles and referenced assets', a
   for (const file of shipped) {
     if (file === 'index.html') continue;
     if (/^(css|js)\/[a-z]+\.[0-9a-f]{8}\.(css|js)$/.test(file)) continue;
+    if (file === 'css/fonts.css') continue;
     if (file.startsWith('assets/') && html.includes(file)) continue;
+    if (file.startsWith('assets/fonts/') && fontsCss.includes(path.basename(file))) continue;
     assert.fail(`unexpected file in dist: ${file}`);
   }
   assert.ok(shipped.length >= 3);
@@ -56,4 +59,15 @@ test('the engine bundle keeps the deck class and the slide counter wiring', asyn
   const js = await fs.readFile(path.join(dist, 'js', jsName), 'utf8');
   assert.match(js, /currentSlideNum/);
   assert.match(js, /slides/);
+});
+
+test('the page makes no third-party request and every font is local', async () => {
+  assert.ok(!/https?:\/\/(fonts\.)?(googleapis|gstatic)\.com/.test(html), 'no Google Fonts request');
+  const fontsCss = await fs.readFile(path.join(dist, 'css', 'fonts.css'), 'utf8');
+  const urls = [...fontsCss.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1].replace(/["']/g, ''));
+  assert.ok(urls.length > 0, 'the fonts stylesheet references the woff2 files');
+  for (const url of urls) {
+    assert.match(url, /^\.\.\/assets\/fonts\/[0-9a-f]+\.woff2$/, `${url} must be a local font`);
+    await fs.access(path.join(dist, 'css', '..', url));
+  }
 });

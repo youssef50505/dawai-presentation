@@ -1260,4 +1260,14 @@ body {
   0%, 100% { transform: scale(1); opacity: 0.8; }
   50% { transform: scale(1.6); opacity: 0.2; }
 }
-
+
+
+/* Check marks are drawn, not typed: no pictographic characters in the interface. */
+.check-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.12em;
+  margin-inline-end: 0.4em;
+  color: inherit;
+}

@@ -18,6 +18,7 @@ const types = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.ico': 'image/x-icon'
 };
 const compressible = new Set(['.html', '.css', '.js', '.svg']);

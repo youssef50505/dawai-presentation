@@ -66,6 +66,12 @@ async function main() {
   await fs.mkdir(path.join(dist, 'assets'), { recursive: true });
   for (const asset of assets) await optimizeImage(asset);
 
+  // The four typefaces are self-hosted, referenced from css/fonts.css. They ship
+  // as they are: the page must not request anything from a third party.
+  await fs.cp(path.join(root, 'assets', 'fonts'), path.join(dist, 'assets', 'fonts'), { recursive: true });
+  await fs.mkdir(path.join(dist, 'css'), { recursive: true });
+  await fs.copyFile(path.join(root, 'css', 'fonts.css'), path.join(dist, 'css', 'fonts.css'));
+
   const rewritten = html
     .replace(/css\/style\.css(\?v=[\d.]+)?/, cssFile)
     .replace(/js\/app\.js(\?v=[\d.]+)?/, jsFile);

@@ -1,6 +1,6 @@
 {
   "name": "dawai-presentation",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "DAWAI executive pitch deck: a static site with its own presentation engine",
   "author": "Youssef Hassan (https://github.com/youssef50505)",
